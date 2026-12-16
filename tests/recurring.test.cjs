@@ -1,0 +1,29 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const predict = vm.runInNewContext(fs.readFileSync('src/recurring.js','utf8') + '\npredictRecurring');
+const now = new Date(2026, 11, 15);
+const tx = (name, date, amount, category='Shopping', account_id='card', extra={}) => ({name,date,amount,category,account_id,...extra});
+const records = [
+  ...['2026-10-05','2026-11-05','2026-12-05'].map(d=>tx('Rent',d,1500,'Housing')),
+  ...['2026-11-30','2026-12-14'].map(d=>tx('Payroll',d,-1200,'Income','bank')),
+  ...['2026-10-29','2026-11-29','2026-12-13'].map(d=>tx('Gym',d,25,'Shopping')),
+  ...['2026-11-10','2026-12-10'].map(d=>tx('Netflix',d,15)),
+  ...['2026-10-01','2026-11-01','2026-12-01'].map(d=>tx('Transfer',d,100,'Transfer','bank',{excluded:true})),
+  ...['2026-07-01','2026-08-01','2026-09-01'].map(d=>tx('Old bill',d,30)),
+  ...['2026-10-02','2026-11-02','2026-12-02'].map(d=>tx('Pending',d,30,'Shopping','card',{pending:true})),
+  ...['2026-10-31','2026-11-30','2026-12-31'].map(d=>tx('Future',d,40)),
+];
+let result=predict(records,now);
+assert(result.some(x=>x.name==='Rent'&&x.date==='2027-01-05'&&!x.income));
+assert(result.some(x=>x.name==='Netflix'&&x.confidence==='Possible'));
+assert(!result.some(x=>['Gym','Transfer','Old bill','Pending','Future'].includes(x.name)));
+// Two ordinary deposits are insufficient; three establish a fortnightly pattern.
+assert(!result.some(x=>x.name==='Payroll'));
+records.push(tx('Payroll','2026-11-16',-1200,'Income','bank'));
+result=predict(records,now);
+assert.deepEqual(Array.from(result.filter(x=>x.name==='Payroll'),x=>x.date),['2027-01-11','2027-01-25']);
+const monthEnd=['2026-10-31','2026-11-30','2026-12-31'].map(d=>tx('Phone bill',d,50,'Utilities'));
+assert.equal(predict(monthEnd,new Date(2027,0,2))[0].date,'2027-02-28');
+assert(!predict([tx('Netflix','2026-11-10',15,'Shopping','card'),tx('Netflix','2026-12-10',15,'Shopping','other')],now).length);
+console.log('Recurring prediction checks passed.');

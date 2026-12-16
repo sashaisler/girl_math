@@ -1,0 +1,53 @@
+// Predict next month's recurring activity from posted, included transactions.
+function predictRecurring(transactions, now = new Date()) {
+  const day = 86400000;
+  const current = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const targetStart = Date.UTC(now.getFullYear(), now.getMonth() + 1, 1);
+  const targetEnd = Date.UTC(now.getFullYear(), now.getMonth() + 2, 1);
+  const groups = new Map();
+  for (const t of transactions) {
+    if (t.excluded || t.pending || !Number.isFinite(t.amount) || !t.amount || !t.name || !t.account_id || (t.amount < 0 && t.category !== 'Income')) continue;
+    const date = Date.parse(t.date + 'T00:00:00Z');
+    if (!Number.isFinite(date) || date > current) continue;
+    const normalized = t.name.toLowerCase().replace(/\b\d{4,}\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!normalized) continue;
+    const key = JSON.stringify([t.account_id, t.amount < 0 ? 'in' : 'out', normalized]);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({...t, dateMs: date});
+  }
+  const output = [];
+  for (const list of groups.values()) {
+    list.sort((a,b) => a.dateMs-b.dateMs);
+    // A merchant appearing multiple times on one day is not evidence of separate cycles.
+    const unique = list.filter((t,i) => i===0 || t.dateMs !== list[i-1].dateMs);
+    const recent = unique.slice(-6), last = recent[recent.length-1];
+    const subscription = last.amount > 0 && (/\b(netflix|spotify|hulu|disney|youtube|apple music|icloud|prime membership|subscription|membership)\b/i.test(last.name) || /^(utilities|housing)$/i.test(last.category));
+    if (recent.length < (subscription ? 2 : 3)) continue;
+    const gaps = recent.slice(1).map((t,i) => (t.dateMs-recent[i].dateMs)/day);
+    const cycles = [
+      {name:'Weekly', days:7, min:6, max:8},
+      {name:'Every 2 weeks', days:14, min:12, max:16},
+      {name:'Monthly', days:30.44, min:25, max:35},
+      {name:'Yearly', days:365.25, min:350, max:380}
+    ];
+    const cycle = cycles.find(c => gaps.every(g => g>=c.min && g<=c.max));
+    if (!cycle || current-last.dateMs > cycle.max*1.6*day) continue;
+    const amounts = recent.map(t=>Math.abs(t.amount)).sort((a,b)=>a-b);
+    const estimate = amounts.length%2 ? amounts[(amounts.length-1)/2] : (amounts[amounts.length/2-1]+amounts[amounts.length/2])/2;
+    const tolerance = last.amount < 0 ? 0.35 : 0.2;
+    if (amounts.some(a=>Math.abs(a-estimate)>Math.max(2,estimate*tolerance))) continue;
+    const dates=[];
+    if (cycle.name === 'Monthly' || cycle.name === 'Yearly') {
+      const latest = new Date(last.dateMs), anchor=latest.getUTCDate();
+      // Use the observed day of month; clamp dates such as the 31st in shorter months.
+      const y=new Date(targetStart).getUTCFullYear(), m=new Date(targetStart).getUTCMonth();
+      if (cycle.name === 'Monthly' || latest.getUTCMonth()===m) dates.push(Date.UTC(y,m,Math.min(anchor,new Date(Date.UTC(y,m+1,0)).getUTCDate())));
+    } else {
+      let next=last.dateMs;
+      while(next<targetStart) next+=cycle.days*day;
+      while(next<targetEnd){dates.push(next);next+=cycle.days*day;}
+    }
+    for(const date of dates) output.push({name:last.name, account_id:last.account_id, account:last.account, category:last.category, income:last.amount<0, amount:estimate, date:new Date(date).toISOString().slice(0,10), frequency:cycle.name, confidence:recent.length>=3?'Likely':'Possible', observations:recent.length});
+  }
+  return output.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
+}
