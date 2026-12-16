@@ -27,3 +27,8 @@ const monthEnd=['2026-10-31','2026-11-30','2026-12-31'].map(d=>tx('Phone bill',d
 assert.equal(predict(monthEnd,new Date(2027,0,2))[0].date,'2027-02-28');
 assert(!predict([tx('Netflix','2026-11-10',15,'Shopping','card'),tx('Netflix','2026-12-10',15,'Shopping','other')],now).length);
 console.log('Recurring prediction checks passed.');
+const semi=['2026-10-15','2026-10-30','2026-11-15','2026-11-30','2026-12-15'].map(d=>tx('Payroll semi',d,-2000,'Income','bank'));
+assert.deepEqual(Array.from(predict(semi,now),p=>p.date),['2027-01-15','2027-01-30']);
+const feb=[...semi,tx('Payroll semi','2026-12-30',-2000,'Income','bank'),tx('Payroll semi','2027-01-15',-2000,'Income','bank'),tx('Payroll semi','2027-01-30',-2000,'Income','bank')];
+assert.deepEqual(Array.from(predict(feb,new Date(2027,0,31)),p=>p.date),['2027-02-15','2027-02-28']);
+console.log('Twice-monthly payroll and February checks passed.');

@@ -30,14 +30,24 @@ function predictRecurring(transactions, now = new Date()) {
       {name:'Monthly', days:30.44, min:25, max:35},
       {name:'Yearly', days:365.25, min:350, max:380}
     ];
-    const cycle = cycles.find(c => gaps.every(g => g>=c.min && g<=c.max));
+    // Semimonthly payroll follows calendar dates rather than a fixed 14-day interval.
+    const dayNumbers = recent.map(t=>new Date(t.dateMs).getUTCDate());
+    const firstHalf = dayNumbers.filter(d=>d>=12 && d<=18);
+    const secondHalf = dayNumbers.filter(d=>d>=27);
+    const semimonthly = last.amount<0 && recent.length>=3 && !gaps.every(g=>g===14) && firstHalf.length>0 && secondHalf.length>0 && firstHalf.length+secondHalf.length===recent.length && gaps.every(g=>g>=10&&g<=20) && dayNumbers.every((d,i)=>i===0 || (d<=18)!==(dayNumbers[i-1]<=18));
+    const cycle = semimonthly ? {name:'Twice a month',max:20} : cycles.find(c => gaps.every(g => g>=c.min && g<=c.max));
     if (!cycle || current-last.dateMs > cycle.max*1.6*day) continue;
     const amounts = recent.map(t=>Math.abs(t.amount)).sort((a,b)=>a-b);
     const estimate = amounts.length%2 ? amounts[(amounts.length-1)/2] : (amounts[amounts.length/2-1]+amounts[amounts.length/2])/2;
     const tolerance = last.amount < 0 ? 0.35 : 0.2;
     if (amounts.some(a=>Math.abs(a-estimate)>Math.max(2,estimate*tolerance))) continue;
     const dates=[];
-    if (cycle.name === 'Monthly' || cycle.name === 'Yearly') {
+    if (semimonthly) {
+      const y=new Date(targetStart).getUTCFullYear(), m=new Date(targetStart).getUTCMonth();
+      const medianDay = values => {const sorted=[...values].sort((a,b)=>a-b); return sorted[Math.floor(sorted.length/2)];};
+      const endOfMonth=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+      dates.push(Date.UTC(y,m,medianDay(firstHalf)),Date.UTC(y,m,Math.min(medianDay(secondHalf),endOfMonth)));
+    } else if (cycle.name === 'Monthly' || cycle.name === 'Yearly') {
       const latest = new Date(last.dateMs), anchor=latest.getUTCDate();
       // Use the observed day of month; clamp dates such as the 31st in shorter months.
       const y=new Date(targetStart).getUTCFullYear(), m=new Date(targetStart).getUTCMonth();
