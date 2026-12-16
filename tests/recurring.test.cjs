@@ -32,3 +32,11 @@ assert.deepEqual(Array.from(predict(semi,now),p=>p.date),['2027-01-15','2027-01-
 const feb=[...semi,tx('Payroll semi','2026-12-30',-2000,'Income','bank'),tx('Payroll semi','2027-01-15',-2000,'Income','bank'),tx('Payroll semi','2027-01-30',-2000,'Income','bank')];
 assert.deepEqual(Array.from(predict(feb,new Date(2027,0,31)),p=>p.date),['2027-02-15','2027-02-28']);
 console.log('Twice-monthly payroll and February checks passed.');
+const spectrum=[tx('Spectrum','2026-08-26',60,'Housing'),...['2026-09-26','2026-10-26','2026-11-27'].map(d=>tx('Spectrum',d,40,'Housing'))];
+const spectrumPrediction=predict(spectrum,now).find(p=>p.name==='Spectrum');
+assert(spectrumPrediction);
+assert.equal(spectrumPrediction.amount,40);
+assert.equal(spectrumPrediction.date,'2027-01-27');
+const unstable=['2026-09-26','2026-10-26','2026-11-27'].map((d,i)=>tx('Unstable',d,[10,40,80][i],'Housing'));
+assert.equal(predict(unstable,now).length,0);
+console.log('Recent price change and unstable amount checks passed.');
