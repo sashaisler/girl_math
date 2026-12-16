@@ -61,7 +61,9 @@ function predictRecurring(transactions, now = new Date()) {
     const unique = list.filter((t,i) => i===0 || t.dateMs !== list[i-1].dateMs);
     const recent = unique.slice(-6), last = recent[recent.length-1];
     const subscription = last.amount > 0 && (/\b(netflix|spotify|hulu|disney|youtube|apple music|icloud|prime membership|subscription|membership)\b/i.test(last.name) || /^(utilities|housing)$/i.test(last.category));
-    if (recent.length < (subscription ? 2 : 3)) continue;
+    // Two closely aligned monthly charges with the same amount are a possible recurring bill.
+    const twoMatchingCharges = last.amount > 0 && recent.length === 2 && Math.abs(recent[0].amount-last.amount)<0.01 && Math.abs(new Date(recent[0].dateMs).getUTCDate()-new Date(last.dateMs).getUTCDate())<=2 && (last.dateMs-recent[0].dateMs)/day>=27 && (last.dateMs-recent[0].dateMs)/day<=33;
+    if (recent.length < (subscription || twoMatchingCharges ? 2 : 3)) continue;
     const gaps = recent.slice(1).map((t,i) => (t.dateMs-recent[i].dateMs)/day);
     const cycles = [
       {name:'Weekly', days:7, min:6, max:8},

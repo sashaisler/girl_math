@@ -12,7 +12,7 @@ const records = [
   ...['2026-10-01','2026-11-01','2026-12-01'].map(d=>tx('Transfer',d,100,'Transfer','bank',{excluded:true})),
   ...['2026-07-01','2026-08-01','2026-09-01'].map(d=>tx('Old bill',d,30)),
   ...['2026-10-02','2026-11-02','2026-12-02'].map(d=>tx('Pending',d,30,'Shopping','card',{pending:true})),
-  ...['2026-10-31','2026-11-30','2026-12-31'].map(d=>tx('Future',d,40)),
+  ...['2026-11-30','2026-12-31','2027-01-31'].map(d=>tx('Future',d,40)),
 ];
 let result=predict(records,now);
 assert(result.some(x=>x.name==='Rent'&&x.date==='2027-01-05'&&!x.income));
@@ -40,3 +40,12 @@ assert.equal(spectrumPrediction.date,'2027-01-27');
 const unstable=['2026-09-26','2026-10-26','2026-11-27'].map((d,i)=>tx('Unstable',d,[10,40,80][i],'Housing'));
 assert.equal(predict(unstable,now).length,0);
 console.log('Recent price change and unstable amount checks passed.');
+const parking=[tx('Quik Park','2026-11-02',649,'Transportation'),tx('Quik Park','2026-12-02',649,'Transportation')];
+const parkingPrediction=predict(parking,now).find(p=>p.name==='Quik Park');
+assert(parkingPrediction);
+assert.equal(parkingPrediction.date,'2027-01-02');
+assert.equal(parkingPrediction.amount,649);
+assert.equal(parkingPrediction.confidence,'Possible');
+assert.equal(predict([tx('Store','2026-11-02',649),tx('Store','2026-12-02',600)],now).length,0);
+assert.equal(predict([tx('Store','2026-11-02',649),tx('Store','2026-12-08',649)],now).length,0);
+console.log('Two matching monthly charge checks passed.');
