@@ -1,9 +1,9 @@
-// Predict next month's recurring activity from posted, included transactions.
+// Predict upcoming recurring activity in the current month from posted, included transactions.
 function predictRecurring(transactions, now = new Date()) {
   const day = 86400000;
   const current = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const targetStart = Date.UTC(now.getFullYear(), now.getMonth() + 1, 1);
-  const targetEnd = Date.UTC(now.getFullYear(), now.getMonth() + 2, 1);
+  const targetStart = Date.UTC(now.getFullYear(), now.getMonth(), 1);
+  const targetEnd = Date.UTC(now.getFullYear(), now.getMonth() + 1, 1);
   const groups = new Map();
   for (const t of transactions) {
     if (t.excluded || t.pending || !Number.isFinite(t.amount) || !t.amount || !t.name || !t.account_id || (t.amount < 0 && t.category !== 'Income')) continue;
@@ -63,7 +63,7 @@ function predictRecurring(transactions, now = new Date()) {
       while(next<targetStart) next+=cycle.days*day;
       while(next<targetEnd){dates.push(next);next+=cycle.days*day;}
     }
-    for(const date of dates) output.push({name:last.name, account_id:last.account_id, account:last.account, category:last.category, income:last.amount<0, amount:estimate, date:new Date(date).toISOString().slice(0,10), frequency:cycle.name, confidence:recent.length>=3?'Likely':'Possible', observations:recent.length});
+    for(const date of dates.filter(date=>date>=current && date>last.dateMs)) output.push({name:last.name, account_id:last.account_id, account:last.account, category:last.category, income:last.amount<0, amount:estimate, date:new Date(date).toISOString().slice(0,10), frequency:cycle.name, confidence:recent.length>=3?'Likely':'Possible', observations:recent.length});
     break;
     }
   }
