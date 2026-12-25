@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const remaining=vm.runInNewContext(fs.readFileSync('src/forecast.js','utf8')+'\nexpectedRemaining');
+const now=new Date(2026,11,22);
+const p=(name,date,amount,income=false,account_id='a')=>({name,date,amount,income,account_id});
+const t=(name,date,amount,category='Shopping',account_id='a',extra={})=>({name,date,amount,category,account_id,...extra});
+const predictions=[p('Salary','2026-12-15',2000,true),p('Salary','2026-12-30',2000,true),p('Internet','2026-12-27',40)];
+const paid=[t('Salary','2026-12-16',-2000,'Income')];
+let result=remaining(predictions,paid,now);assert.equal(result.income,2000);assert.equal(result.spend,40);
+result=remaining(predictions,[...paid,t('Internet','2026-12-26',40)],now);assert.equal(result.spend,0);
+result=remaining(predictions,[...paid,t('Internet','2026-12-26',40,'Shopping','other')],now);assert.equal(result.spend,40);
+result=remaining(predictions,[...paid,t('Internet','2026-12-26',40,'Shopping','a',{excluded:true})],now);assert.equal(result.spend,40);
+result=remaining([p('Gym','2026-12-02',50),p('Gym','2026-12-09',50)],[t('Gym','2026-12-05',50)],now);assert.equal(result.spend,50);
+console.log('Matched predictions, one-to-one matching, account and excluded transfers verified.');
